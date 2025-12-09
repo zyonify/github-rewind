@@ -1,0 +1,30 @@
+{
+  "name": "github-rewind",
+  "version": "1.0.0",
+  "description": "A GitHub-style year in review with New Year countdown featuring stunning Three.js animations",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "preview": "vite preview"
+  },
+  "keywords": [
+    "github",
+    "rewind",
+    "wrapped",
+    "countdown",
+    "new-year",
+    "threejs",
+    "3d",
+    "animation"
+  ],
+  "author": "",
+  "license": "MIT",
+  "dependencies": {
+    "three": "^0.160.0",
+    "gsap": "^3.12.5"
+  },
+  "devDependencies": {
+    "vite": "^5.0.0"
+  }
+}
