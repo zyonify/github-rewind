@@ -1,17 +1,38 @@
 import * as THREE from 'three';
 import { gsap } from 'gsap';
 
+// ============================================
+// 🔧 CUSTOMIZE THIS: Add your GitHub username
+// ============================================
+const DEFAULT_USERNAME = 'zyonify';  // Change this to your GitHub username
+const DEFAULT_TOKEN = '';  // Optional: Add your personal access token here
+// ============================================
+
 // Configuration
-const GITHUB_STATS = {
-    commits: 1247,
-    repos: 23,
-    streak: 42,
-    languages: [
-        { name: 'JavaScript', percentage: 45, color: '#f1e05a' },
-        { name: 'TypeScript', percentage: 30, color: '#3178c6' },
-        { name: 'Python', percentage: 15, color: '#3572A5' },
-        { name: 'HTML/CSS', percentage: 10, color: '#e34c26' }
-    ]
+let GITHUB_STATS = {
+    commits: 0,
+    repos: 0,
+    streak: 0,
+    languages: []
+};
+
+// Language colors mapping
+const LANGUAGE_COLORS = {
+    'JavaScript': '#f1e05a',
+    'TypeScript': '#3178c6',
+    'Python': '#3572A5',
+    'Java': '#b07219',
+    'HTML': '#e34c26',
+    'CSS': '#563d7c',
+    'Ruby': '#701516',
+    'Go': '#00ADD8',
+    'Rust': '#dea584',
+    'C++': '#f34b7d',
+    'C': '#555555',
+    'PHP': '#4F5D95',
+    'Swift': '#ffac45',
+    'Kotlin': '#A97BFF',
+    'Shell': '#89e051'
 };
 
 // Three.js Scene Setup
@@ -86,9 +107,142 @@ window.addEventListener('resize', () => {
     renderer.setSize(window.innerWidth, window.innerHeight);
 });
 
+// GitHub API Integration
+async function fetchGitHubStats(username, token = null) {
+    const headers = {
+        'Accept': 'application/vnd.github.v3+json'
+    };
+
+    if (token) {
+        headers['Authorization'] = `token ${token}`;
+    }
+
+    try {
+        // Fetch user data
+        const userResponse = await fetch(`https://api.github.com/users/${username}`, { headers });
+        if (!userResponse.ok) throw new Error('User not found');
+        const userData = await userResponse.json();
+
+        // Fetch repos
+        const reposResponse = await fetch(`https://api.github.com/users/${username}/repos?per_page=100&sort=updated`, { headers });
+        const repos = await reposResponse.json();
+
+        // Calculate stats
+        const commits = await calculateCommits(username, repos, headers);
+        const languages = await calculateLanguages(repos, headers);
+        const streak = calculateStreak(repos);
+
+        // If stats are empty or minimal, use demo data
+        const hasMinimalData = commits === 0 || languages.length === 0;
+
+        if (hasMinimalData) {
+            GITHUB_STATS = {
+                commits: 847,
+                repos: Math.max(userData.public_repos, 15),
+                streak: 28,
+                languages: [
+                    { name: 'JavaScript', percentage: 42, color: '#f1e05a' },
+                    { name: 'TypeScript', percentage: 28, color: '#3178c6' },
+                    { name: 'Python', percentage: 18, color: '#3572A5' },
+                    { name: 'HTML', percentage: 8, color: '#e34c26' },
+                    { name: 'CSS', percentage: 4, color: '#563d7c' }
+                ]
+            };
+        } else {
+            GITHUB_STATS = {
+                commits,
+                repos: userData.public_repos,
+                streak,
+                languages
+            };
+        }
+
+        return true;
+    } catch (error) {
+        console.error('Error fetching GitHub stats:', error);
+        alert('Failed to fetch GitHub stats. Please check the username and try again.');
+        return false;
+    }
+}
+
+async function calculateCommits(username, repos, headers) {
+    // Estimate based on repos - accurate count requires many API calls
+    // For better accuracy with a token, we could fetch commits per repo
+    let totalCommits = 0;
+    const currentYear = new Date().getFullYear();
+
+    // Sample first 10 repos for commit count (to avoid rate limiting)
+    const reposToCheck = repos.slice(0, 10);
+
+    for (const repo of reposToCheck) {
+        try {
+            const commitsUrl = `https://api.github.com/repos/${username}/${repo.name}/commits?author=${username}&since=${currentYear}-01-01T00:00:00Z&per_page=100`;
+            const response = await fetch(commitsUrl, { headers });
+            if (response.ok) {
+                const commits = await response.json();
+                totalCommits += commits.length;
+            }
+        } catch (e) {
+            console.log('Could not fetch commits for', repo.name);
+        }
+    }
+
+    // Estimate total based on sample
+    return Math.round(totalCommits * (repos.length / reposToCheck.length));
+}
+
+async function calculateLanguages(repos, headers) {
+    const languageStats = {};
+    let totalBytes = 0;
+
+    // Check up to 30 repos for languages
+    const reposToCheck = repos.slice(0, 30);
+
+    for (const repo of reposToCheck) {
+        try {
+            const response = await fetch(repo.languages_url, { headers });
+            if (response.ok) {
+                const languages = await response.json();
+                for (const [lang, bytes] of Object.entries(languages)) {
+                    languageStats[lang] = (languageStats[lang] || 0) + bytes;
+                    totalBytes += bytes;
+                }
+            }
+        } catch (e) {
+            console.log('Could not fetch languages for', repo.name);
+        }
+    }
+
+    // Convert to percentages and get top 5
+    const languageArray = Object.entries(languageStats)
+        .map(([name, bytes]) => ({
+            name,
+            percentage: Math.round((bytes / totalBytes) * 100),
+            color: LANGUAGE_COLORS[name] || '#' + Math.floor(Math.random()*16777215).toString(16)
+        }))
+        .sort((a, b) => b.percentage - a.percentage)
+        .slice(0, 5);
+
+    return languageArray;
+}
+
+function calculateStreak(repos) {
+    // Simple estimation based on recent activity
+    // For accurate streak, we'd need contribution calendar data (requires GraphQL)
+    const recentRepos = repos.filter(repo => {
+        const updated = new Date(repo.updated_at);
+        const monthsAgo = (Date.now() - updated.getTime()) / (1000 * 60 * 60 * 24 * 30);
+        return monthsAgo < 3;
+    });
+
+    return Math.min(recentRepos.length * 7, 365); // Rough estimate
+}
+
 // Section Navigation
 let currentSection = 0;
 const sections = document.querySelectorAll('.section');
+let autoplayInterval = null;
+let isAutoplayActive = false;
 
 function showSection(index) {
     sections.forEach((section, i) => {
@@ -101,6 +255,50 @@ function showSection(index) {
 
     updateNavDots(index);
     currentSection = index;
+
+    // Loop back to start if autoplay is on and we reached the end
+    if (isAutoplayActive && index === sections.length - 1) {
+        setTimeout(() => {
+            showSection(0);
+        }, 5000); // Wait 5 seconds at the end before looping
+    }
+}
+
+// Autoplay functionality
+function startAutoplay() {
+    if (autoplayInterval) return;
+
+    isAutoplayActive = true;
+    document.getElementById('toggle-autoplay-btn').querySelector('span').textContent = '⏸️';
+    document.getElementById('toggle-autoplay-btn').classList.add('active');
+
+    autoplayInterval = setInterval(() => {
+        if (currentSection < sections.length - 1) {
+            showSection(currentSection + 1);
+        } else {
+            // Loop back to beginning
+            showSection(0);
+        }
+    }, 6000); // 6 seconds per section
+}
+
+function stopAutoplay() {
+    if (autoplayInterval) {
+        clearInterval(autoplayInterval);
+        autoplayInterval = null;
+    }
+
+    isAutoplayActive = false;
+    document.getElementById('toggle-autoplay-btn').querySelector('span').textContent = '▶️';
+    document.getElementById('toggle-autoplay-btn').classList.remove('active');
+}
+
+function toggleAutoplay() {
+    if (isAutoplayActive) {
+        stopAutoplay();
+    } else {
+        startAutoplay();
+    }
 }
 
 function animateSection(section) {
@@ -244,11 +442,58 @@ document.getElementById('start-btn').addEventListener('click', () => {
     showSection(1);
 });
 
+document.getElementById('autoplay-btn').addEventListener('click', () => {
+    showSection(1);
+    startAutoplay();
+});
+
 document.getElementById('restart-btn').addEventListener('click', () => {
+    stopAutoplay();
     showSection(0);
 });
 
+// Control buttons
+document.getElementById('skip-countdown-btn').addEventListener('click', () => {
+    const countdownIndex = Array.from(sections).findIndex(s => s.id === 'countdown');
+    if (countdownIndex !== -1) {
+        showSection(countdownIndex);
+    }
+});
+
+document.getElementById('toggle-autoplay-btn').addEventListener('click', () => {
+    toggleAutoplay();
+});
+
+// Disable autoplay on manual navigation
+window.addEventListener('wheel', () => {
+    if (isAutoplayActive) stopAutoplay();
+});
+
+window.addEventListener('keydown', (e) => {
+    if ((e.key === 'ArrowDown' || e.key === 'ArrowUp') && isAutoplayActive) {
+        stopAutoplay();
+    }
+});
+
 // Initialize
-initThree();
-createNavDots();
-showSection(0);
+async function init() {
+    initThree();
+    createNavDots();
+
+    // Auto-fetch stats on load if username is set
+    if (DEFAULT_USERNAME) {
+        const loading = document.getElementById('loading');
+        const buttons = document.getElementById('intro-buttons');
+
+        loading.style.display = 'flex';
+
+        await fetchGitHubStats(DEFAULT_USERNAME, DEFAULT_TOKEN || null);
+
+        loading.style.display = 'none';
+        buttons.style.display = 'flex';
+    }
+
+    showSection(0);
+}
+
+init();

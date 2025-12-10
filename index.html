@@ -15,7 +15,16 @@
             <div class="content">
                 <h1 class="glitch" data-text="GitHub Rewind 2024">GitHub Rewind 2024</h1>
                 <p class="subtitle">Your year in code, visualized</p>
-                <button id="start-btn" class="cta-button">Start Your Journey</button>
+
+                <div id="loading" class="loading-container" style="display: none;">
+                    <div class="loading-spinner"></div>
+                    <p>Loading your GitHub stats...</p>
+                </div>
+
+                <div id="intro-buttons" class="button-group" style="display: none;">
+                    <button id="start-btn" class="cta-button">Start Your Journey</button>
+                    <button id="autoplay-btn" class="cta-button secondary">Watch My Rewind</button>
+                </div>
             </div>
         </section>
 
@@ -93,6 +102,16 @@
 
     <!-- Navigation -->
     <div id="nav-dots" class="nav-dots"></div>
+
+    <!-- Controls -->
+    <div class="controls">
+        <button id="skip-countdown-btn" class="control-btn" title="Skip to Countdown">
+            <span>⏭️</span>
+        </button>
+        <button id="toggle-autoplay-btn" class="control-btn" title="Toggle Autoplay">
+            <span>▶️</span>
+        </button>
+    </div>
 
     <script type="module" src="main.js"></script>
 </body>
